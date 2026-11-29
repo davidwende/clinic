@@ -166,15 +166,23 @@
 
     if (field.type === "text" || field.type === "textarea") {
       const label = document.createElement("label");
-      if (field.label) label.textContent = field.label;
       const input = document.createElement(field.type === "textarea" ? "textarea" : "input");
       if (field.type === "text") input.type = "text";
       if (field.maxLength) input.maxLength = field.maxLength;
+      if (field.label) {
+        // A separate heading row (rather than just label.textContent) so a
+        // speech-to-text mic button can sit right next to the heading text
+        // itself, not off to the side of the whole field.
+        const headingRow = document.createElement("span");
+        headingRow.className = "field-heading-row";
+        headingRow.textContent = field.label;
+        if (field.speechToText) {
+          headingRow.appendChild(attachSpeechToText(input, { onError: reportSpeechError }));
+        }
+        label.appendChild(headingRow);
+      }
       label.appendChild(input);
       wrap.appendChild(label);
-      if (field.speechToText) {
-        wrap.appendChild(attachSpeechToText(input, { onError: reportSpeechError }));
-      }
       registry[field.name] = { kind: field.type, get: () => input.value, set: (v) => { input.value = v || ""; } };
     } else if (field.type === "checkbox") {
       const label = document.createElement("label");
@@ -463,10 +471,12 @@
         ta.rows = 6;
         ta.className = "big-textarea";
         if (tab.data.maxLength) ta.maxLength = tab.data.maxLength;
-        pane.appendChild(ta);
         if (tab.data.speechToText) {
-          pane.appendChild(attachSpeechToText(ta, { onError: reportSpeechError }));
+          // Into the heading itself (already appended to pane above), right
+          // next to its text, rather than floating below the textarea.
+          heading.appendChild(attachSpeechToText(ta, { onError: reportSpeechError }));
         }
+        pane.appendChild(ta);
         registry[tab.data.name] = { kind: "textarea", get: () => ta.value, set: (v) => { ta.value = v || ""; } };
       } else if (tab.kind === "summary") {
         pane.appendChild(buildSummaryUI());

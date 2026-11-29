@@ -205,6 +205,16 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
     if (processorNode) { processorNode.onaudioprocess = null; }
     if (sourceNode) sourceNode.disconnect();
     if (mediaStream) { for (const track of mediaStream.getTracks()) track.stop(); }
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      // An empty binary frame is Soniox's end-of-audio signal. Without it,
+      // recently-recognized words can stay non-final indefinitely (confirmed
+      // live: tokens kept arriving and growing throughout a whole recording,
+      // but none ever flipped is_final) -- closing the socket without this
+      // meant nothing was ever appended, with no error anywhere, because
+      // nothing had actually gone wrong.
+      console.log("[speech] sending end-of-audio marker");
+      ws.send(new ArrayBuffer(0));
+    }
     setButtonState("connecting");
     stopDrainTimer = setTimeout(teardown, 1500);
   }
