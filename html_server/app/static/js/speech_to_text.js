@@ -137,6 +137,12 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
         num_channels: 1,
         // Mixed English/Hebrew dictation -- hints, not a hard restriction.
         language_hints: ["en", "he"],
+        // Without this, tokens apparently never finalize at all -- confirmed
+        // live: final_audio_proc_ms stayed 0 for an entire session, even
+        // right after a manual finalize. This finalizes tokens as soon as a
+        // speech pause is detected, so dictated text appears progressively
+        // while still recording, not only once the mic is stopped.
+        enable_endpoint_detection: true,
       }));
 
       processorNode.onaudioprocess = (e) => {
@@ -169,8 +175,13 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
         teardown();
         return;
       }
+      // Finalized control/marker tokens (e.g. "<end>", "<fin>" -- observed
+      // live right after a manual finalize) have start_ms === end_ms === 0;
+      // every real spoken token has a positive duration. Filtering on that
+      // structural property avoids hardcoding the exact marker strings,
+      // which Soniox could add to or change without documenting here.
       const finalText = (msg.tokens || [])
-        .filter((t) => t.is_final)
+        .filter((t) => t.is_final && t.end_ms > t.start_ms)
         .map((t) => t.text)
         .join("");
       appendFinalText(finalText);
@@ -206,14 +217,14 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
     if (sourceNode) sourceNode.disconnect();
     if (mediaStream) { for (const track of mediaStream.getTracks()) track.stop(); }
     if (ws && ws.readyState === WebSocket.OPEN) {
-      // An empty binary frame is Soniox's end-of-audio signal. Without it,
-      // recently-recognized words can stay non-final indefinitely (confirmed
-      // live: tokens kept arriving and growing throughout a whole recording,
-      // but none ever flipped is_final) -- closing the socket without this
-      // meant nothing was ever appended, with no error anywhere, because
-      // nothing had actually gone wrong.
-      console.log("[speech] sending end-of-audio marker");
-      ws.send(new ArrayBuffer(0));
+      // {"type": "finalize"} is Soniox's documented manual-finalize message
+      // -- forces any still-pending (non-final) tokens to finalize before
+      // the socket closes, so trailing words aren't lost. (An earlier
+      // attempt sent an empty binary frame instead, guessing at a generic
+      // end-of-audio convention; confirmed live that it did nothing --
+      // final_audio_proc_ms stayed 0 the whole session regardless.)
+      console.log("[speech] sending finalize");
+      ws.send(JSON.stringify({ type: "finalize" }));
     }
     setButtonState("connecting");
     stopDrainTimer = setTimeout(teardown, 1500);
