@@ -65,6 +65,7 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
 
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      console.debug("[speech] mic permission granted");
     } catch {
       reportError("Microphone access was denied or is unavailable. Allow microphone access and try again.");
       setButtonState("idle");
@@ -76,35 +77,50 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
       const res = await fetch("/api/speech/token", { method: "POST" });
       if (!res.ok) throw new Error("token endpoint returned " + res.status);
       tempKey = (await res.json()).api_key;
-    } catch {
+      console.debug("[speech] got temp key, length", tempKey.length);
+    } catch (err) {
+      console.debug("[speech] token fetch failed", err);
       reportError("Could not start speech-to-text (failed to get a session token from the server).");
       teardown();
       return;
     }
 
-    audioCtx = new AudioContext();
-    // Browsers can start a new AudioContext "suspended" if it's created too
-    // long after the click that triggered this async flow -- the awaited
-    // getUserMedia/token-fetch calls above can burn through the window
-    // browsers treat as a live user gesture. A suspended context never
-    // fires onaudioprocess: no error, no audio sent, nothing transcribed.
-    // resume() is a harmless no-op if it's already running.
-    if (audioCtx.state === "suspended") await audioCtx.resume();
-    sourceNode = audioCtx.createMediaStreamSource(mediaStream);
-    // ScriptProcessorNode is deprecated but universally supported; an
-    // AudioWorklet would need a second static file for this modest use case.
-    processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
-    // ScriptProcessorNode only fires onaudioprocess while connected through
-    // to a destination -- route through a muted gain node so the mic audio
-    // is actually processed without being echoed back out the speakers.
-    muteNode = audioCtx.createGain();
-    muteNode.gain.value = 0;
+    try {
+      audioCtx = new AudioContext();
+      // Browsers can start a new AudioContext "suspended" if it's created
+      // too long after the click that triggered this async flow -- the
+      // awaited getUserMedia/token-fetch calls above can burn through the
+      // window browsers treat as a live user gesture. A suspended context
+      // never fires onaudioprocess: no error, no audio sent, nothing
+      // transcribed. resume() is a harmless no-op if already running.
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      console.debug("[speech] audioCtx state:", audioCtx.state, "sampleRate:", audioCtx.sampleRate);
+      sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+      // ScriptProcessorNode is deprecated but universally supported; an
+      // AudioWorklet would need a second static file for this modest use case.
+      processorNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      // ScriptProcessorNode only fires onaudioprocess while connected
+      // through to a destination -- route through a muted gain node so the
+      // mic audio is actually processed without echoing out the speakers.
+      muteNode = audioCtx.createGain();
+      muteNode.gain.value = 0;
 
-    intentionalClose = false;
-    ws = new WebSocket("wss://stt-rt.soniox.com/transcribe-websocket", ["soniox-api-key", tempKey]);
-    ws.binaryType = "arraybuffer";
+      intentionalClose = false;
+      ws = new WebSocket("wss://stt-rt.soniox.com/transcribe-websocket", ["soniox-api-key", tempKey]);
+      ws.binaryType = "arraybuffer";
+    } catch (err) {
+      // Anything here (e.g. a malformed temp key rejected by the WebSocket
+      // constructor itself, or the audio graph failing to build) was
+      // previously an uncaught exception: the button stayed stuck on
+      // "connecting" with no feedback and nothing was ever transcribed.
+      reportError(`Could not start speech-to-text: ${err.message || err}`);
+      teardown();
+      return;
+    }
 
+    let framesSent = 0;
     ws.addEventListener("open", () => {
+      console.debug("[speech] ws open, sending config");
       ws.send(JSON.stringify({
         model: "stt-rt-v6",
         audio_format: "s16le",
@@ -123,6 +139,8 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
           pcm16[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
         }
         ws.send(pcm16.buffer);
+        framesSent += 1;
+        if (framesSent === 1 || framesSent % 20 === 0) console.debug("[speech] audio frames sent:", framesSent);
       };
       sourceNode.connect(processorNode);
       processorNode.connect(muteNode);
@@ -132,7 +150,11 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
 
     ws.addEventListener("message", (event) => {
       let msg;
-      try { msg = JSON.parse(event.data); } catch { return; }
+      try { msg = JSON.parse(event.data); } catch (err) {
+        console.debug("[speech] non-JSON ws message, ignoring", err);
+        return;
+      }
+      console.debug("[speech] ws message", msg);
       if (msg.error_code) {
         reportError(`Speech-to-text error: ${msg.error_message || msg.error_code}`);
         teardown();
@@ -145,14 +167,25 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
       appendFinalText(finalText);
     });
 
-    ws.addEventListener("error", () => {
+    ws.addEventListener("error", (event) => {
+      console.debug("[speech] ws error event", event);
       if (intentionalClose) return;
       reportError("Speech-to-text connection failed.");
       teardown();
     });
 
-    ws.addEventListener("close", () => {
-      if (!intentionalClose) teardown();
+    ws.addEventListener("close", (event) => {
+      console.debug("[speech] ws close, code:", event.code, "reason:", event.reason, "wasClean:", event.wasClean);
+      if (intentionalClose) return;
+      // A server-side rejection (bad/expired temp key, bad config) can
+      // close the socket cleanly with no preceding "error" event and no
+      // error_code message -- previously that meant total silence with
+      // zero feedback, indistinguishable from "working but nothing said".
+      reportError(
+        `Speech-to-text connection closed unexpectedly (code ${event.code}` +
+        (event.reason ? `: ${event.reason}` : "") + ").",
+      );
+      teardown();
     });
   }
 
