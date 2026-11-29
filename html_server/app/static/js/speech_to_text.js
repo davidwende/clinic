@@ -8,7 +8,10 @@
 // session fetches a short-lived temp key from our own backend first
 // (POST /api/speech/token, app/speech/routes.py).
 
+console.log("[speech] speech_to_text.js loaded");
+
 function attachSpeechToText(fieldEl, { onError } = {}) {
+  console.log("[speech] attachSpeechToText() called for field", fieldEl.id || fieldEl.name || "(unnamed)");
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "mic-button";
@@ -61,12 +64,18 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
   }
 
   async function start() {
+    console.log("[speech] start() called");
     setButtonState("connecting");
 
     try {
+      // navigator.mediaDevices is undefined on an insecure (http://, not
+      // localhost) origin -- that throws here as a plain TypeError, not a
+      // permission-denied error, and is the single most likely cause of a
+      // totally silent failure if this is ever reached over plain HTTP.
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      console.debug("[speech] mic permission granted");
-    } catch {
+      console.log("[speech] mic permission granted");
+    } catch (err) {
+      console.log("[speech] getUserMedia failed:", err);
       reportError("Microphone access was denied or is unavailable. Allow microphone access and try again.");
       setButtonState("idle");
       return;
@@ -77,9 +86,9 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
       const res = await fetch("/api/speech/token", { method: "POST" });
       if (!res.ok) throw new Error("token endpoint returned " + res.status);
       tempKey = (await res.json()).api_key;
-      console.debug("[speech] got temp key, length", tempKey.length);
+      console.log("[speech] got temp key, length", tempKey.length);
     } catch (err) {
-      console.debug("[speech] token fetch failed", err);
+      console.log("[speech] token fetch failed", err);
       reportError("Could not start speech-to-text (failed to get a session token from the server).");
       teardown();
       return;
@@ -94,7 +103,7 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
       // never fires onaudioprocess: no error, no audio sent, nothing
       // transcribed. resume() is a harmless no-op if already running.
       if (audioCtx.state === "suspended") await audioCtx.resume();
-      console.debug("[speech] audioCtx state:", audioCtx.state, "sampleRate:", audioCtx.sampleRate);
+      console.log("[speech] audioCtx state:", audioCtx.state, "sampleRate:", audioCtx.sampleRate);
       sourceNode = audioCtx.createMediaStreamSource(mediaStream);
       // ScriptProcessorNode is deprecated but universally supported; an
       // AudioWorklet would need a second static file for this modest use case.
@@ -120,7 +129,7 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
 
     let framesSent = 0;
     ws.addEventListener("open", () => {
-      console.debug("[speech] ws open, sending config");
+      console.log("[speech] ws open, sending config");
       ws.send(JSON.stringify({
         model: "stt-rt-v6",
         audio_format: "s16le",
@@ -140,7 +149,7 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
         }
         ws.send(pcm16.buffer);
         framesSent += 1;
-        if (framesSent === 1 || framesSent % 20 === 0) console.debug("[speech] audio frames sent:", framesSent);
+        if (framesSent === 1 || framesSent % 20 === 0) console.log("[speech] audio frames sent:", framesSent);
       };
       sourceNode.connect(processorNode);
       processorNode.connect(muteNode);
@@ -151,10 +160,10 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
     ws.addEventListener("message", (event) => {
       let msg;
       try { msg = JSON.parse(event.data); } catch (err) {
-        console.debug("[speech] non-JSON ws message, ignoring", err);
+        console.log("[speech] non-JSON ws message, ignoring", err);
         return;
       }
-      console.debug("[speech] ws message", msg);
+      console.log("[speech] ws message", msg);
       if (msg.error_code) {
         reportError(`Speech-to-text error: ${msg.error_message || msg.error_code}`);
         teardown();
@@ -168,14 +177,14 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
     });
 
     ws.addEventListener("error", (event) => {
-      console.debug("[speech] ws error event", event);
+      console.log("[speech] ws error event", event);
       if (intentionalClose) return;
       reportError("Speech-to-text connection failed.");
       teardown();
     });
 
     ws.addEventListener("close", (event) => {
-      console.debug("[speech] ws close, code:", event.code, "reason:", event.reason, "wasClean:", event.wasClean);
+      console.log("[speech] ws close, code:", event.code, "reason:", event.reason, "wasClean:", event.wasClean);
       if (intentionalClose) return;
       // A server-side rejection (bad/expired temp key, bad config) can
       // close the socket cleanly with no preceding "error" event and no
@@ -201,6 +210,7 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
   }
 
   btn.addEventListener("click", () => {
+    console.log("[speech] mic button clicked, currently recording:", !!ws);
     if (ws) stop();
     else start();
   });
