@@ -39,6 +39,17 @@
     els.message.className = "form-message" + (kind ? " " + kind : "");
   }
 
+  // #form-message sits near the top of a long scrollable page -- fine for
+  // most uses, but a speech-to-text error (mic denied, network failure)
+  // can happen while scrolled down to Tests/Recommendations and go
+  // unnoticed otherwise, the same off-screen problem the save-result
+  // modal exists to avoid. Scrolling it into view keeps this one lighter
+  // than a full modal while still guaranteeing it's seen.
+  function reportSpeechError(text) {
+    showMessage(text, "error");
+    els.message.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
   // field name -> { label: "Tab > Group > Field", tabId } -- used to point
   // save errors / verification warnings at the right place on the form.
   const fieldInfo = {};
@@ -162,7 +173,7 @@
       label.appendChild(input);
       wrap.appendChild(label);
       if (field.speechToText) {
-        wrap.appendChild(attachSpeechToText(input, { onError: (msg) => showMessage(msg, "error") }));
+        wrap.appendChild(attachSpeechToText(input, { onError: reportSpeechError }));
       }
       registry[field.name] = { kind: field.type, get: () => input.value, set: (v) => { input.value = v || ""; } };
     } else if (field.type === "checkbox") {
@@ -454,7 +465,7 @@
         if (tab.data.maxLength) ta.maxLength = tab.data.maxLength;
         pane.appendChild(ta);
         if (tab.data.speechToText) {
-          pane.appendChild(attachSpeechToText(ta, { onError: (msg) => showMessage(msg, "error") }));
+          pane.appendChild(attachSpeechToText(ta, { onError: reportSpeechError }));
         }
         registry[tab.data.name] = { kind: "textarea", get: () => ta.value, set: (v) => { ta.value = v || ""; } };
       } else if (tab.kind === "summary") {

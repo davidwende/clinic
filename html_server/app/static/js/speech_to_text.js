@@ -83,6 +83,13 @@ function attachSpeechToText(fieldEl, { onError } = {}) {
     }
 
     audioCtx = new AudioContext();
+    // Browsers can start a new AudioContext "suspended" if it's created too
+    // long after the click that triggered this async flow -- the awaited
+    // getUserMedia/token-fetch calls above can burn through the window
+    // browsers treat as a live user gesture. A suspended context never
+    // fires onaudioprocess: no error, no audio sent, nothing transcribed.
+    // resume() is a harmless no-op if it's already running.
+    if (audioCtx.state === "suspended") await audioCtx.resume();
     sourceNode = audioCtx.createMediaStreamSource(mediaStream);
     // ScriptProcessorNode is deprecated but universally supported; an
     // AudioWorklet would need a second static file for this modest use case.
