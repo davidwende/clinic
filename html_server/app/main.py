@@ -14,6 +14,7 @@ from app.past_history.routes import api_router as past_history_api_router
 from app.past_history.routes import page_router as past_history_page_router
 from app.patients.routes import api_router as patients_api_router
 from app.patients.routes import page_router as patients_page_router
+from app.speech.routes import api_router as speech_api_router
 from app.visits.routes import api_router as visits_api_router
 from app.visits.routes import page_router as visits_page_router
 
@@ -64,6 +65,7 @@ app.include_router(blood_api_router)
 app.include_router(diag_proc_page_router)
 app.include_router(diag_proc_api_router)
 app.include_router(admin_api_router)
+app.include_router(speech_api_router)
 
 
 @app.get("/")

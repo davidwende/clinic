@@ -4,10 +4,12 @@
 // not auto-generated, so the terminology matches what the Qt app shows.
 //
 // Each field descriptor is one of:
-//   {type:"text", name, label, maxLength?, wide?}  -- maxLength caps input
-//     length (mirrors the DB column's Optional(str, N) where relevant);
-//     wide spans the full row width instead of the default narrow box
-//   {type:"textarea", name, label, maxLength?}
+//   {type:"text", name, label, maxLength?, wide?, speechToText?}  --
+//     maxLength caps input length (mirrors the DB column's
+//     Optional(str, N) where relevant); wide spans the full row width
+//     instead of the default narrow box; speechToText adds a mic button
+//     (static/js/speech_to_text.js) that dictates into the field
+//   {type:"textarea", name, label, maxLength?, speechToText?}
 //   {type:"checkbox", name, label, children:[...]}  -- children are
 //     disabled+reset when this checkbox is unchecked, enabled when checked
 //     (equivalent of Qt's checkboxPairs / onCheckboxStateChanged pattern)
@@ -24,7 +26,7 @@ const VISIT_TABS = [
     groups: [
       { title: "General", fields: [
         { type: "text", name: "cc_onset", label: "Onset of Pain", maxLength: 100, wide: true },
-        { type: "textarea", name: "cc_description", label: "Description of Pain", maxLength: 2000 },
+        { type: "textarea", name: "cc_description", label: "Description of Pain", maxLength: 2000, speechToText: true },
       ]},
       { title: "Aggravating Factors", fields: [
         { type: "checkbox", name: "cc_walking", label: "Walking", children: [
@@ -342,6 +344,6 @@ const VISIT_TABS = [
 // visits.js (each maps to one top-level VisitIn/VisitOut string field).
 const VISIT_TEXT_TABS = [
   { id: "exam", label: "Examination", name: "examination", maxLength: 10000 },
-  { id: "tests", label: "Tests", name: "tests", maxLength: 10000 },
-  { id: "recommend", label: "Recommendations", name: "recommendation", maxLength: 2000 },
+  { id: "tests", label: "Tests", name: "tests", maxLength: 10000, speechToText: true },
+  { id: "recommend", label: "Recommendations", name: "recommendation", maxLength: 2000, speechToText: true },
 ];

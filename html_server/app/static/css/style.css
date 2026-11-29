@@ -284,6 +284,20 @@ input.child-field { width: 8rem; padding: 0.25rem 0.4rem; }
 
 .big-textarea { width: 100%; min-height: 100px; }
 
+/* Speech-to-text mic button (static/js/speech_to_text.js), next to the
+   Description of Pain / Tests / Recommendations fields. align-self keeps
+   it from stretching full-width when it's a direct child of the
+   column-flex .tab-pane (Tests/Recommendations), rather than a .field
+   wrap (Description of Pain). */
+.mic-button {
+  align-self: flex-start;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.3rem 0.5rem;
+}
+.mic-button.connecting { opacity: 0.6; }
+.mic-button.recording { background: var(--error); color: white; border-color: var(--error); }
+
 .visit-actions { margin-top: 1rem; }
 
 /* Procedures / Diagnoses pickers */

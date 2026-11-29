@@ -24,3 +24,11 @@ REPO_ROOT = APP_DIR.parent.parent
 # html_server/ itself, so "app/templates" as a cwd-relative path would break.
 TEMPLATES_DIR = APP_DIR / "templates"
 STATIC_DIR = APP_DIR / "static"
+
+# Soniox (speech-to-text) permanent API key -- used server-side only, to
+# mint short-lived temporary keys for the browser (app/speech/routes.py).
+# Read via REPO_ROOT rather than a hardcoded path so this works regardless
+# of where the repo is checked out (see the report-image file:// fix for
+# why a literal path here would be fragile across deployments). api.txt is
+# gitignored and must never be committed.
+SONIOX_API_KEY = (REPO_ROOT / "api.txt").read_text().strip()

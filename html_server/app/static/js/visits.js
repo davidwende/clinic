@@ -161,6 +161,9 @@
       if (field.maxLength) input.maxLength = field.maxLength;
       label.appendChild(input);
       wrap.appendChild(label);
+      if (field.speechToText) {
+        wrap.appendChild(attachSpeechToText(input, { onError: (msg) => showMessage(msg, "error") }));
+      }
       registry[field.name] = { kind: field.type, get: () => input.value, set: (v) => { input.value = v || ""; } };
     } else if (field.type === "checkbox") {
       const label = document.createElement("label");
@@ -450,6 +453,9 @@
         ta.className = "big-textarea";
         if (tab.data.maxLength) ta.maxLength = tab.data.maxLength;
         pane.appendChild(ta);
+        if (tab.data.speechToText) {
+          pane.appendChild(attachSpeechToText(ta, { onError: (msg) => showMessage(msg, "error") }));
+        }
         registry[tab.data.name] = { kind: "textarea", get: () => ta.value, set: (v) => { ta.value = v || ""; } };
       } else if (tab.kind === "summary") {
         pane.appendChild(buildSummaryUI());

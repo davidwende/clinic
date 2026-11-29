@@ -14,3 +14,6 @@ Visits/UI/__pycache__/
 Visits/__pycache__/
 __pycache__/
 
+# Soniox API key for html_server's speech-to-text feature (see
+# html_server/app/config.py) -- never commit this.
+api.txt
