@@ -66,7 +66,9 @@ button:hover { background: var(--accent); color: white; }
 
 .patients-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 380px) 1fr;
+  /* ~25% wider than the original 280-380px range, to fit the Phone column
+     added to the patient list without crowding the other columns. */
+  grid-template-columns: minmax(350px, 475px) 1fr;
   gap: 1.5rem;
   align-items: start;
 }

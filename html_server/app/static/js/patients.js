@@ -76,7 +76,11 @@
       const tr = document.createElement("tr");
       tr.dataset.tz = p.tz;
       if (p.tz === state.selectedTz) tr.classList.add("selected");
-      tr.innerHTML = `<td>${p.visit_count}</td><td>${p.tz}</td><td>${escapeHtml(p.fname)}</td><td>${escapeHtml(p.surname)}</td><td>${escapeHtml(p.phone)}</td>`;
+      // Stored numbers can include a literal "-" (validate_phone strips it
+      // before checking digits) -- display digits only, e.g. "050-1234567"
+      // -> "0501234567".
+      const phoneDigits = p.phone.replace(/\D/g, "");
+      tr.innerHTML = `<td>${p.visit_count}</td><td>${p.tz}</td><td>${escapeHtml(p.fname)}</td><td>${escapeHtml(p.surname)}</td><td>${escapeHtml(phoneDigits)}</td>`;
       tr.addEventListener("click", () => selectPatient(p.tz));
       els.rows.appendChild(tr);
     }
