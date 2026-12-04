@@ -34,6 +34,7 @@ class PatientSummary(BaseModel):
     tz: str
     fname: str
     surname: str
+    phone: str
     visit_count: int
 
 

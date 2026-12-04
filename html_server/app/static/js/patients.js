@@ -76,7 +76,7 @@
       const tr = document.createElement("tr");
       tr.dataset.tz = p.tz;
       if (p.tz === state.selectedTz) tr.classList.add("selected");
-      tr.innerHTML = `<td>${p.visit_count}</td><td>${p.tz}</td><td>${escapeHtml(p.fname)}</td><td>${escapeHtml(p.surname)}</td>`;
+      tr.innerHTML = `<td>${p.visit_count}</td><td>${p.tz}</td><td>${escapeHtml(p.fname)}</td><td>${escapeHtml(p.surname)}</td><td>${escapeHtml(p.phone)}</td>`;
       tr.addEventListener("click", () => selectPatient(p.tz));
       els.rows.appendChild(tr);
     }

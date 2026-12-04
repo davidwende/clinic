@@ -89,7 +89,7 @@ def list_patients(q: str = Query("", description="Matched against ID / first / l
         rows = get_all_patients()
     needle = q.strip().lower()
     results = [
-        PatientSummary(tz=tz, fname=fname, surname=surname, visit_count=visit_count)
+        PatientSummary(tz=tz, fname=fname, surname=surname, phone=phone, visit_count=visit_count)
         for visit_count, tz, fname, surname, phone in rows
         if not needle or needle in f"{tz} {fname} {surname} {phone}".lower()
     ]
