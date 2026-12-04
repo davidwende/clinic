@@ -6,7 +6,10 @@ import error_codes
 
 @db_session
 def get_all_patients():
-    return select((len(p.visits), p.tz, p.fname, p.surname ) for p in PatientCore)[:]
+    # phone appended at the end (not inserted) -- Application_Main/main.py's
+    # populate_patients() unpacks this positionally by index (p[0]..p[3])
+    # and ignores anything past that, so this stays a safe, additive change.
+    return select((len(p.visits), p.tz, p.fname, p.surname, p.phone_number) for p in PatientCore)[:]
 
 @db_session
 def get_patient_by_id(tz):

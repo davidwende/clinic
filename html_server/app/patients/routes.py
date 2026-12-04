@@ -84,14 +84,14 @@ def _validate_patient_fields(
 
 
 @api_router.get("", response_model=list[PatientSummary])
-def list_patients(q: str = Query("", description="Matched against ID / first / last name")):
+def list_patients(q: str = Query("", description="Matched against ID / first / last name / phone")):
     with db_session:
         rows = get_all_patients()
     needle = q.strip().lower()
     results = [
         PatientSummary(tz=tz, fname=fname, surname=surname, visit_count=visit_count)
-        for visit_count, tz, fname, surname in rows
-        if not needle or needle in f"{tz} {fname} {surname}".lower()
+        for visit_count, tz, fname, surname, phone in rows
+        if not needle or needle in f"{tz} {fname} {surname} {phone}".lower()
     ]
     results.sort(key=lambda p: (p.surname.lower(), p.fname.lower()))
     return results
